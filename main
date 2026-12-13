@@ -1,0 +1,160 @@
+-- Anime Pixel Legends loading screen
+-- Runs as a plain script (executor or loadstring). No ReplicatedFirst needed.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+
+local GAME_NAME = "ANIME PIXEL LEGENDS"
+local DURATION = 60      -- seconds to go from 1 to 99
+local START_VALUE = 1
+local END_VALUE = 99
+local SEGMENTS = 20
+local FONT = Enum.Font.Arcade
+
+local GOLD = Color3.fromRGB(255, 200, 60)
+local NAVY = Color3.fromRGB(20, 22, 40)
+local DARK = Color3.fromRGB(10, 11, 22)
+local WHITE = Color3.fromRGB(240, 240, 255)
+
+local env = (getgenv and getgenv()) or _G
+local clock = os.clock or tick
+local sleep = (task and task.wait) or wait
+
+-- Parent resolution: gethui, then CoreGui, then PlayerGui
+local function resolveParent()
+	if gethui then
+		local ok, ui = pcall(gethui)
+		if ok and ui then
+			return ui
+		end
+	end
+	local okCore = pcall(function()
+		local probe = Instance.new("Folder")
+		probe.Parent = CoreGui
+		probe:Destroy()
+	end)
+	if okCore then
+		return CoreGui
+	end
+	local lp = Players.LocalPlayer
+	while not lp do
+		sleep()
+		lp = Players.LocalPlayer
+	end
+	return lp:WaitForChild("PlayerGui")
+end
+
+-- Remove a previous copy if the script is executed twice
+if env.__PixelLoadingScreen then
+	pcall(function()
+		env.__PixelLoadingScreen:Destroy()
+	end)
+	env.__PixelLoadingScreen = nil
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "PixelLoadingScreen"
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999999
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+pcall(function()
+	if syn and syn.protect_gui then
+		syn.protect_gui(gui)
+	elseif protect_gui then
+		protect_gui(gui)
+	end
+end)
+
+gui.Parent = resolveParent()
+env.__PixelLoadingScreen = gui
+
+local panel = Instance.new("CanvasGroup")
+panel.Size = UDim2.fromOffset(320, 100)
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
+panel.BackgroundColor3 = NAVY
+panel.BorderSizePixel = 0
+panel.Parent = gui
+
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Color = GOLD
+panelStroke.Thickness = 3
+panelStroke.Parent = panel
+
+local title = Instance.new("TextLabel")
+title.BackgroundTransparency = 1
+title.Position = UDim2.fromOffset(16, 12)
+title.Size = UDim2.fromOffset(288, 24)
+title.Font = FONT
+title.Text = GAME_NAME
+title.TextSize = 20
+title.TextColor3 = GOLD
+title.Parent = panel
+
+local barBack = Instance.new("Frame")
+barBack.Position = UDim2.fromOffset(16, 44)
+barBack.Size = UDim2.fromOffset(288, 22)
+barBack.BackgroundColor3 = DARK
+barBack.BorderSizePixel = 0
+barBack.Parent = panel
+
+local barStroke = Instance.new("UIStroke")
+barStroke.Color = WHITE
+barStroke.Thickness = 2
+barStroke.Parent = barBack
+
+local segW, gap = 12, 2
+local segments = {}
+for i = 1, SEGMENTS do
+	local seg = Instance.new("Frame")
+	seg.Position = UDim2.fromOffset(5 + (i - 1) * (segW + gap), 4)
+	seg.Size = UDim2.fromOffset(segW, 14)
+	seg.BackgroundColor3 = GOLD
+	seg.BorderSizePixel = 0
+	seg.Visible = false
+	seg.Parent = barBack
+	segments[i] = seg
+end
+
+local percent = Instance.new("TextLabel")
+percent.BackgroundTransparency = 1
+percent.Position = UDim2.fromOffset(16, 70)
+percent.Size = UDim2.fromOffset(288, 22)
+percent.Font = FONT
+percent.Text = "1%"
+percent.TextSize = 18
+percent.TextColor3 = WHITE
+percent.Parent = panel
+
+local function render(value)
+	percent.Text = string.format("%d%%", value)
+	local filled = math.floor(value / 100 * SEGMENTS)
+	for i = 1, SEGMENTS do
+		segments[i].Visible = i <= filled
+	end
+end
+
+render(START_VALUE)
+
+local start = clock()
+while true do
+	local alpha = math.clamp((clock() - start) / DURATION, 0, 1)
+	render(math.floor(START_VALUE + (END_VALUE - START_VALUE) * alpha + 0.5))
+	if alpha >= 1 then
+		break
+	end
+	RunService.Heartbeat:Wait()
+end
+
+render(100)
+sleep(0.5)
+
+local fade = TweenService:Create(panel, TweenInfo.new(0.4), { GroupTransparency = 1 })
+fade:Play()
+fade.Completed:Wait()
+gui:Destroy()
+env.__PixelLoadingScreen = nil
